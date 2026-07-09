@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>中东亚马逊仓库残损索赔整理</title>
+  <link rel="stylesheet" href="./styles.css?v=20260709-lost-debug">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-block">
+      <p class="eyebrow">Amazon MENA Warehouse Claims</p>
+      <h1>中东亚马逊仓库残损索赔整理</h1>
+      <div class="page-tabs" aria-label="页面切换">
+        <button class="page-tab active" data-page="damage" type="button">残损</button>
+        <button class="page-tab" data-page="lost" type="button">丢失</button>
+      </div>
+    </div>
+    <div class="status-pill" id="runStatus">等待上传</div>
+  </header>
+
+  <main>
+    <section class="summary-band">
+      <div class="upload-actions">
+        <label class="file-pick">
+          <input id="inventoryFiles" type="file" accept=".xlsx,.xls" multiple>
+          <span class="upload-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M12 17V9" />
+              <path d="M8.8 12.2 12 9l3.2 3.2" />
+              <path d="M7.4 18.5H6.8a4.3 4.3 0 0 1-.6-8.55 6 6 0 0 1 11.3-1.85 4.7 4.7 0 0 1-.6 9.4h-.7" />
+            </svg>
+          </span>
+          <span class="file-text">
+            <span class="file-title">上传盘存表</span>
+            <span class="file-count" id="inventoryCount">未选择文件</span>
+          </span>
+        </label>
+        <label class="file-pick">
+          <input id="reimbursementFiles" type="file" accept=".xlsx,.xls" multiple>
+          <span class="upload-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M12 17V9" />
+              <path d="M8.8 12.2 12 9l3.2 3.2" />
+              <path d="M7.4 18.5H6.8a4.3 4.3 0 0 1-.6-8.55 6 6 0 0 1 11.3-1.85 4.7 4.7 0 0 1-.6 9.4h-.7" />
+            </svg>
+          </span>
+          <span class="file-text">
+            <span class="file-title">上传赔偿表</span>
+            <span class="file-count" id="reimbursementCount">未选择文件</span>
+          </span>
+        </label>
+        <button id="analyzeBtn" class="primary-btn" type="button">分析</button>
+      </div>
+      <section class="metrics" id="metrics"></section>
+    </section>
+
+    <section class="workspace">
+      <section class="results">
+        <div class="toolbar">
+          <input id="searchBox" type="search" placeholder="搜索店铺、MSKU、FNSKU、原因、运营中心">
+          <select id="sortBy">
+            <option value="risk">按风险排序</option>
+            <option value="dateAsc">按起始日期升序</option>
+            <option value="dateDesc">按起始日期降序</option>
+            <option value="qtyDesc">按数量降序</option>
+          </select>
+          <button id="exportBtn" class="export-btn" type="button">导出 Excel</button>
+          <button id="exportHtmlBtn" class="export-btn" type="button">导出 HTML</button>
+        </div>
+        <div class="list-head">
+          <div class="title-row">
+            <h2>索赔明细</h2>
+            <div class="filter-tags">
+              <button class="tab active" data-filter="all" type="button">全部</button>
+              <button class="tab" data-filter="strong" type="button">等待索赔</button>
+              <button class="tab" data-filter="paid" type="button">索赔到账</button>
+            </div>
+          </div>
+          <span>仅显示 60 天内记录，按店铺、站点、产品展开</span>
+        </div>
+        <div id="issueList" class="issue-list"></div>
+      </section>
+
+      <aside class="detail" id="detailPanel">
+        <div class="empty-detail">
+          <h2>案件详情</h2>
+          <p>点击左侧明细查看明细流水和判断依据。</p>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <template id="metricTpl">
+    <article class="metric-card">
+      <span class="metric-label"></span>
+      <strong class="metric-value"></strong>
+      <div class="metric-sub"></div>
+    </article>
+  </template>
+
+  <script src="./app.js?v=20260709-lost-debug"></script>
+</body>
+</html>
