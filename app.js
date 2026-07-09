@@ -12,6 +12,8 @@ const state = {
   expandedSites: new Set(),
 };
 
+const CACHE_KEY = "mena-claims-cache-v1";
+
 const CATEGORY = {
   strong: { label: "等待索赔", rank: 1 },
   paid: { label: "索赔到账", rank: 2 },
@@ -23,6 +25,7 @@ const $$ = (selector) => [...document.querySelectorAll(selector)];
 $("#analyzeBtn").addEventListener("click", analyzeUploads);
 $("#exportBtn").addEventListener("click", exportIssues);
 $("#exportHtmlBtn").addEventListener("click", exportHtmlSnapshot);
+$("#resetBtn").addEventListener("click", clearCurrentSession);
 $("#inventoryFiles").addEventListener("change", () => updateFileCount("inventoryFiles", "inventoryCount"));
 $("#reimbursementFiles").addEventListener("change", () => updateFileCount("reimbursementFiles", "reimbursementCount"));
 $("#searchBox").addEventListener("input", render);
@@ -36,6 +39,7 @@ $$(".page-tab").forEach((button) => {
     state.expandedGroups = new Set(groupIssuesForView(currentIssues()).map((group) => group.key));
     state.expandedSites = new Set(groupIssuesForView(currentIssues()).flatMap((group) => group.sites.map((site) => site.key)));
     $$(".page-tab").forEach((tab) => tab.classList.toggle("active", tab === button));
+    persistCache();
     render();
   });
 });
@@ -49,6 +53,7 @@ $$(".tab").forEach((button) => {
 function setActiveFilter(filter) {
   state.activeFilter = filter;
   $$(".tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.filter === filter));
+  persistCache();
 }
 
 async function analyzeUploads() {
@@ -91,7 +96,83 @@ async function analyzeUploads() {
   state.expandedGroups = new Set(groupIssuesForView(currentIssues()).map((group) => group.key));
   state.expandedSites = new Set(groupIssuesForView(currentIssues()).flatMap((group) => group.sites.map((site) => site.key)));
   setStatus(`残损 ${visibleIssueCount(state.damageIssues)} 条 · 丢失 ${visibleIssueCount(state.lostIssues)} 条 · misplaced 原始${state.lostStats.raw} / 60天${state.lostStats.inWindow} / 原数量${state.lostStats.withQty} · 基准 ${formatDate(state.claimBaseDate)}`);
+  persistCache();
   render();
+}
+
+function clearCurrentSession() {
+  state.inventory = [];
+  state.reimbursements = [];
+  state.damageIssues = [];
+  state.lostIssues = [];
+  state.claimBaseDate = null;
+  state.lostStats = { raw: 0, inWindow: 0, withQty: 0 };
+  state.activePage = "damage";
+  state.activeFilter = "all";
+  state.selectedId = null;
+  state.expandedGroups = new Set();
+  state.expandedSites = new Set();
+  $("#searchBox").value = "";
+  $("#sortBy").value = "risk";
+  setActiveFilter("all");
+  $("#inventoryFiles").value = "";
+  $("#reimbursementFiles").value = "";
+  updateFileCount("inventoryFiles", "inventoryCount");
+  updateFileCount("reimbursementFiles", "reimbursementCount");
+  localStorage.removeItem(CACHE_KEY);
+  setStatus("等待上传");
+  render();
+}
+
+function persistCache() {
+  try {
+    const hasData = state.inventory.length || state.reimbursements.length;
+    if (!hasData) return;
+    localStorage.setItem(CACHE_KEY, JSON.stringify({
+      inventory: state.inventory.map(serializeRecord),
+      reimbursements: state.reimbursements.map(serializeRecord),
+      claimBaseDate: formatDate(state.claimBaseDate),
+      activePage: state.activePage,
+      activeFilter: state.activeFilter,
+      statusText: $("#runStatus").textContent,
+    }));
+  } catch {}
+}
+
+function restoreCache() {
+  try {
+    const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+    if (!cached) return false;
+    state.inventory = (cached.inventory || []).map(deserializeRecord);
+    state.reimbursements = (cached.reimbursements || []).map(deserializeRecord);
+    state.claimBaseDate = parseDate(cached.claimBaseDate) || latestDate(state.inventory) || new Date();
+    state.activePage = cached.activePage === "lost" ? "lost" : "damage";
+    state.activeFilter = cached.activeFilter && (cached.activeFilter === "all" || CATEGORY[cached.activeFilter]) ? cached.activeFilter : "all";
+    state.damageIssues = buildDamageIssues(state.inventory, state.reimbursements);
+    state.lostIssues = buildLostIssues(state.inventory, state.reimbursements);
+    state.expandedGroups = new Set(groupIssuesForView(currentIssues()).map((group) => group.key));
+    state.expandedSites = new Set(groupIssuesForView(currentIssues()).flatMap((group) => group.sites.map((site) => site.key)));
+    $$(".page-tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.page === state.activePage));
+    setActiveFilter(state.activeFilter);
+    setStatus(cached.statusText || `已载入上次分析 · 基准 ${formatDate(state.claimBaseDate)}`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function serializeRecord(record) {
+  return {
+    ...record,
+    date: formatDate(record.date),
+  };
+}
+
+function deserializeRecord(record) {
+  return {
+    ...record,
+    date: parseDate(record.date),
+  };
 }
 
 function readWorkbookRows(file) {
@@ -581,6 +662,7 @@ function renderPageTabs() {
   $$(".page-tab").forEach((button) => {
     const page = button.dataset.page;
     const count = visibleIssueCount(page === "lost" ? state.lostIssues : state.damageIssues);
+    button.classList.toggle("active", page === state.activePage);
     button.textContent = count ? `${labels[page]} ${count}` : labels[page];
   });
 }
@@ -1200,4 +1282,5 @@ function escapeHtml(value) {
   }[char]));
 }
 
+if (!restoreCache()) setStatus("等待上传");
 render();
